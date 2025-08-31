@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import { Plus, Circle, CheckCircle2, Trash2, Edit } from "lucide-react";
+import { formatDistanceToNow } from "date-fns";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ type Task = {
   id: string;
   text: string;
   completed: boolean;
+  createdAt: string;
 };
 
 type FilterType = "all" | "active" | "completed";
@@ -22,7 +24,11 @@ const getInitialTasks = (): Task[] => {
     return [];
   }
   const savedTasks = window.localStorage.getItem("vista-list-tasks");
-  return savedTasks ? JSON.parse(savedTasks) : [];
+  const tasks = savedTasks ? JSON.parse(savedTasks) : [];
+  return tasks.map((task: any) => ({
+    ...task,
+    createdAt: task.createdAt || new Date().toISOString(),
+  }));
 };
 
 const TaskItem = ({
@@ -96,16 +102,21 @@ const TaskItem = ({
           className="bg-white/10 border-primary/50 text-base"
         />
       ) : (
-        <span
-          className={`transition-colors ${
-            task.completed
-              ? "text-muted-foreground line-through"
-              : "text-foreground"
-          }`}
-          onClick={() => !task.completed && setIsEditing(true)}
-        >
-          {task.text}
-        </span>
+        <div className="flex flex-col">
+          <span
+            className={`transition-colors ${
+              task.completed
+                ? "text-muted-foreground line-through"
+                : "text-foreground"
+            }`}
+            onClick={() => !task.completed && setIsEditing(true)}
+          >
+            {task.text}
+          </span>
+          <span className="text-xs text-muted-foreground mt-1">
+            {formatDistanceToNow(new Date(task.createdAt), { addSuffix: true })}
+          </span>
+        </div>
       )}
       </div>
       {!task.completed && !isEditing && (
@@ -154,6 +165,7 @@ export default function VistaList() {
       id: Date.now().toString(),
       text: newTask.trim(),
       completed: false,
+      createdAt: new Date().toISOString(),
     };
     setTasks((prev) => [newTaskItem, ...prev]);
     setNewTask("");
