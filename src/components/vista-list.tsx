@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useEffect, useMemo, useCallback } from "react";
-import { Plus, Circle, CheckCircle2, Trash2, Moon, Sun } from "lucide-react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { Plus, Circle, CheckCircle2, Trash2, Edit } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,52 +29,108 @@ const TaskItem = ({
   task,
   onToggle,
   onDelete,
+  onSave,
 }: {
   task: Task;
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
-}) => (
-  <motion.li
-    layout
-    initial={{ opacity: 0, y: 20 }}
-    animate={{ opacity: 1, y: 0 }}
-    exit={{ opacity: 0, x: -20 }}
-    transition={{ duration: 0.3, ease: "easeInOut" }}
-    className="flex items-center gap-3 p-3 border-b border-white/10"
-  >
-    <Button
-      variant="ghost"
-      size="icon"
-      onClick={() => onToggle(task.id)}
-      className="rounded-full hover:bg-white/10"
-      aria-label={task.completed ? "Mark as active" : "Mark as complete"}
+  onSave: (id: string, text: string) => void;
+}) => {
+  const [isEditing, setIsEditing] = useState(false);
+  const [editText, setEditText] = useState(task.text);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (isEditing) {
+      inputRef.current?.focus();
+    }
+  }, [isEditing]);
+
+  const handleSave = () => {
+    if (editText.trim()) {
+      onSave(task.id, editText.trim());
+    }
+    setIsEditing(false);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      handleSave();
+    } else if (e.key === 'Escape') {
+      setEditText(task.text);
+      setIsEditing(false);
+    }
+  };
+  
+  return (
+    <motion.li
+      layout
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={{ opacity: 0, x: -20 }}
+      transition={{ duration: 0.3, ease: "easeInOut" }}
+      className="flex items-center gap-3 p-3 border-b border-white/10"
     >
-      {task.completed ? (
-        <CheckCircle2 className="text-primary" />
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={() => onToggle(task.id)}
+        className="rounded-full hover:bg-white/10"
+        aria-label={task.completed ? "Mark as active" : "Mark as complete"}
+      >
+        {task.completed ? (
+          <CheckCircle2 className="text-primary" />
+        ) : (
+          <Circle className="text-muted-foreground" />
+        )}
+      </Button>
+      <div className="flex-grow">
+      {isEditing ? (
+        <Input
+          ref={inputRef}
+          type="text"
+          value={editText}
+          onChange={(e) => setEditText(e.target.value)}
+          onBlur={handleSave}
+          onKeyDown={handleKeyDown}
+          className="bg-white/10 border-primary/50 text-base"
+        />
       ) : (
-        <Circle className="text-muted-foreground" />
+        <span
+          className={`transition-colors ${
+            task.completed
+              ? "text-muted-foreground line-through"
+              : "text-foreground"
+          }`}
+          onClick={() => !task.completed && setIsEditing(true)}
+        >
+          {task.text}
+        </span>
       )}
-    </Button>
-    <span
-      className={`flex-grow transition-colors ${
-        task.completed
-          ? "text-muted-foreground line-through"
-          : "text-foreground"
-      }`}
-    >
-      {task.text}
-    </span>
-    <Button
-      variant="ghost"
-      size="icon"
-      onClick={() => onDelete(task.id)}
-      className="rounded-full text-muted-foreground hover:bg-destructive/20 hover:text-destructive"
-      aria-label="Delete task"
-    >
-      <Trash2 size={18} />
-    </Button>
-  </motion.li>
-);
+      </div>
+      {!task.completed && !isEditing && (
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={() => setIsEditing(true)}
+          className="rounded-full text-muted-foreground hover:bg-white/10 hover:text-primary"
+          aria-label="Edit task"
+        >
+          <Edit size={18} />
+        </Button>
+      )}
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={() => onDelete(task.id)}
+        className="rounded-full text-muted-foreground hover:bg-destructive/20 hover:text-destructive"
+        aria-label="Delete task"
+      >
+        <Trash2 size={18} />
+      </Button>
+    </motion.li>
+  )
+};
 
 export default function VistaList() {
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -113,6 +169,12 @@ export default function VistaList() {
 
   const handleDeleteTask = useCallback((id: string) => {
     setTasks((prev) => prev.filter((task) => task.id !== id));
+  }, []);
+
+  const handleSaveTask = useCallback((id: string, text: string) => {
+    setTasks((prev) =>
+      prev.map((task) => (task.id === id ? { ...task, text } : task))
+    );
   }, []);
 
   const handleClearCompleted = () => {
@@ -186,6 +248,7 @@ export default function VistaList() {
                     task={task}
                     onToggle={handleToggleTask}
                     onDelete={handleDeleteTask}
+                    onSave={handleSaveTask}
                   />
                 ))
               ) : (
